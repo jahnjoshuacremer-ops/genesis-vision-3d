@@ -736,12 +736,315 @@ function Mark({ size = 40, color = "#fff" }) {
   )
 }
 
+/* ---------- Vertrauensstreifen (nur belegte Fakten von nexonline.de) ---------- */
+const TRUST = [
+  { b: "Gehostet in der EU", s: "Workflows, Zugänge, Laufdaten", i: "M4 7h16v4H4zM4 13h16v4H4zM7 9h.01M7 15h.01" },
+  { b: "AV-Vertrag", s: "Art. 28 DSGVO, zum Nachlesen", i: "M7 3h7l4 4v14H7zM14 3v4h4M10 13l2 2 3-4" },
+  { b: "AES-256-GCM", s: "Eigener Schlüssel je Workspace", i: "M7 11V8a5 5 0 0 1 10 0v3M6 11h12v9H6z" },
+  { b: "2.600+ Integrationen", s: "HTTP und Webhooks für den Rest", i: "M9 7a3 3 0 1 0-3 3M15 17a3 3 0 1 0 3-3M8 10l8 4M12 4v4M12 16v4" },
+]
+function Trust() {
+  const [ref, on] = useOn(0.4)
+  return (
+    <div className="gv-trust-band" ref={ref}>
+      {TRUST.map((x, i) => (
+        <Up key={i} on={on} d={i * 0.08} className="gv-tcard">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,.8)" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d={x.i} />
+          </svg>
+          <div>
+            <b>{x.b}</b>
+            <span>{x.s}</span>
+          </div>
+        </Up>
+      ))}
+    </div>
+  )
+}
+
+/* ---------- Scroll-Kapitel: die Arbeitsfläche erzählt den Ablauf ---------- */
+const CHAPTERS = [
+  { k: "01", t: "Beschreiben", p: "Sie schreiben in einem Satz, was passieren soll. Der KI-Builder setzt die Schritte auf die Arbeitsfläche und verbindet sie." },
+  { k: "02", t: "Prüfen", p: "Ein Testlauf zeigt bei jedem Schritt, was hereinkam und was weiterging. Jeden Schritt können Sie ändern." },
+  { k: "03", t: "Reparieren", p: "Hängt ein Schritt, sehen Sie sofort, welcher. Der KI-Builder schlägt die Reparatur vor, Sie übernehmen sie mit einem Klick." },
+  { k: "04", t: "Einschalten", p: "Einschalten, fertig. Der Workflow läuft bei seinem Auslöser, und jeder Lauf steht mit seinen Daten im Verlauf." },
+]
+const NODES = [
+  { x: 90, y: 200, n: "Neues Formular", ty: "AUSLÖSER", ic: "bolt" },
+  { x: 230, y: 200, n: "Anfrage einordnen", ty: "KI", ic: "spark" },
+  { x: 370, y: 200, n: "Welches Team?", ty: "LOGIK", ic: "branch" },
+  { x: 520, y: 110, n: "Vertrieb informieren", ty: "AKTION", ic: "chat" },
+  { x: 520, y: 290, n: "Ticket anlegen", ty: "AKTION", ic: "ticket" },
+]
+// Verbindungen als Bezier-Segmente [p0, c1, c2, p1]
+const EDGES = [
+  [[122, 200], [160, 200], [160, 200], [198, 200]],
+  [[262, 200], [300, 200], [300, 200], [338, 200]],
+  [[402, 200], [445, 200], [445, 110], [488, 110]],
+  [[402, 200], [445, 200], [445, 290], [488, 290]],
+]
+const edgeD = (e) => `M${e[0][0]} ${e[0][1]} C${e[1][0]} ${e[1][1]} ${e[2][0]} ${e[2][1]} ${e[3][0]} ${e[3][1]}`
+function bez(e, u) {
+  const v = 1 - u
+  const a = v * v * v, b = 3 * v * v * u, c = 3 * v * u * u, d = u * u * u
+  return [a * e[0][0] + b * e[1][0] + c * e[2][0] + d * e[3][0], a * e[0][1] + b * e[1][1] + c * e[2][1] + d * e[3][1]]
+}
+// Position eines Datenpunkts auf einer Strecke aus Kanten, p in Sekunden
+function along(path, p, seg = 0.75, gap = 0.2) {
+  let t = p
+  for (const i of path) {
+    if (t < 0) return null
+    if (t <= seg) return bez(EDGES[i], t / seg)
+    t -= seg + gap
+  }
+  return null
+}
+function NodeIcon({ ic, x, y }) {
+  const st = { fill: "none", stroke: "rgba(255,255,255,.9)", strokeWidth: 1.6, strokeLinecap: "round", strokeLinejoin: "round" }
+  const g = `translate(${x - 12} ${y - 12})`
+  if (ic === "bolt")
+    return (
+      <g transform={`translate(${x - 15} ${y - 15})`}>
+        <rect width="30" height="30" rx="8" fill={LIME} />
+        <path d="M17 5.5 L9 16.5 H14.5 L13 24.5 L21 13.5 H15.5 Z" fill={INK} />
+      </g>
+    )
+  if (ic === "spark") return <path transform={g} d="M12 3 L13.8 9.2 L20 11 L13.8 12.8 L12 19 L10.2 12.8 L4 11 L10.2 9.2 Z" fill="rgba(255,255,255,.9)" />
+  if (ic === "branch") return <path transform={g} {...st} d="M4 12h6M10 12l8-6M10 12l8 6M18 6h.01M18 18h.01" />
+  if (ic === "chat") return <path transform={g} {...st} d="M4 6h16v10H10l-6 4z" />
+  return <path transform={g} {...st} d="M4 7h16v3a2 2 0 0 0 0 4v3H4v-3a2 2 0 0 0 0-4z" />
+}
+
+function Stage({ ch, t }) {
+  const PROMPT = "Wenn ein Formular eingeht, ordne es ein und informiere das Team."
+  // Schritte bauen sich nur im ersten Kapitel auf
+  const build = ch === 0 ? t : 99
+  const nodeOn = (i) => build > 1.9 + i * 0.32
+  const edgeOn = (i) => build > 2.15 + i * 0.32
+  // Zustand je Schritt: "" | "ok" | "err"
+  const state = ["", "", "", "", ""]
+  const dots = []
+  const pills = ["", "", "", ""]
+  let fix = 0 // 0 aus, 1 Fehler gezeigt, 2 übernommen
+  if (ch === 1) {
+    const p = t % 4.6
+    const d = along([0, 1, 2], p - 0.3)
+    if (d) dots.push(d)
+    if (p > 0.2) state[0] = "ok"
+    if (p > 1.1) (state[1] = "ok"), (pills[0] = "1 Eintrag")
+    if (p > 2.05) (state[2] = "ok"), (pills[1] = "1 Eintrag")
+    if (p > 3.0) (state[3] = "ok"), (pills[2] = "1 Eintrag"), (pills[3] = "0 Einträge")
+  }
+  if (ch === 2) {
+    const p = t % 8
+    const d = along([0, 1, 3], p - 0.3)
+    if (d) dots.push(d)
+    state[0] = p > 0.2 ? "ok" : ""
+    if (p > 1.1) state[1] = "ok"
+    if (p > 2.05) state[2] = "ok"
+    if (p > 3.0) state[4] = "err"
+    if (p > 3.4) fix = 1
+    if (p > 5.4) (fix = 2), (state[4] = "ok")
+  }
+  if (ch === 3) {
+    for (let k = 0; k < 3; k++) {
+      const d = along([0, 1, k % 2 ? 3 : 2], ((t + k * 1.4) % 4.2) - 0.2)
+      if (d) dots.push(d)
+    }
+    state.forEach((_, i) => (state[i] = "ok"))
+  }
+  const typed = ch === 0 ? PROMPT.slice(0, Math.max(0, Math.floor((t - 0.3) * 30))) : PROMPT
+  const active = ch === 3 && t > 0.5
+  const runs = [
+    ["Lauf 1.286", "1,1 s"],
+    ["Lauf 1.285", "1,4 s"],
+    ["Lauf 1.284", "0,9 s"],
+  ]
+  return (
+    <div className="gv-stage">
+      <div className="gv-stage-top">
+        <span className="gv-mono">Anfragen verteilen</span>
+        <span className={"gv-toggle" + (active ? " on" : "")}>
+          <i />
+          <span className="gv-mono">{active ? "Aktiv" : "Inaktiv"}</span>
+        </span>
+      </div>
+      <div className={"gv-prompt" + (ch === 0 ? " show" : "")}>
+        <span className="sp">✦</span>
+        <span>
+          {typed}
+          {ch === 0 && typed.length < PROMPT.length ? <i className="gv-caret" /> : null}
+        </span>
+      </div>
+      <svg viewBox="0 0 640 420" className="gv-stage-svg" aria-hidden="true">
+        {EDGES.map((e, i) => (
+          <path key={i} d={edgeD(e)} fill="none" stroke="rgba(255,255,255,.32)" strokeWidth="1.5" pathLength={1} strokeDasharray="1" strokeDashoffset={edgeOn(i === 3 ? 2 : i) ? 0 : 1} style={{ transition: "stroke-dashoffset .5s cubic-bezier(.2,.7,.2,1)" }} />
+        ))}
+        {pills.map((tx, i) => {
+          if (!tx) return null
+          const m = bez(EDGES[i], 0.5)
+          const w = tx.length * 5.6 + 14
+          return (
+            <g key={i} transform={`translate(${m[0]} ${m[1] + (i > 1 ? 0 : -16)})`}>
+              <rect x={-w / 2} y="-9" width={w} height="18" rx="9" fill="#151A1E" stroke="rgba(255,255,255,.14)" />
+              <text y="3.5" textAnchor="middle" fontFamily="JetBrains Mono, monospace" fontSize="9" fill={tx.startsWith("0") ? "rgba(255,255,255,.4)" : "rgba(255,255,255,.85)"}>
+                {tx}
+              </text>
+            </g>
+          )
+        })}
+        {NODES.map((n, i) => {
+          const on = nodeOn(i)
+          const s = state[i]
+          const stroke = s === "ok" ? LIME : s === "err" ? ORANGE : "rgba(255,255,255,.16)"
+          return (
+            <g key={i} style={{ opacity: on ? 1 : 0, transform: on ? "none" : "translateY(10px)", transformBox: "fill-box", transition: "opacity .4s, transform .4s cubic-bezier(.2,.7,.2,1)" }}>
+              <rect x={n.x - 32} y={n.y - 32} width="64" height="64" rx="16" fill="#151A1E" stroke={stroke} strokeWidth={s ? 1.6 : 1} style={{ transition: "stroke .24s" }} />
+              <NodeIcon ic={n.ic} x={n.x} y={n.y} />
+              {s ? (
+                <g transform={`translate(${n.x + 30} ${n.y - 30})`}>
+                  <circle r="9" fill={s === "ok" ? LIME : ORANGE} />
+                  {s === "ok" ? <path d="M-3.8 0.2 L-1.1 2.9 L3.9 -2.4" stroke={INK} strokeWidth="1.8" fill="none" strokeLinecap="round" strokeLinejoin="round" /> : <path d="M0 -4 V1 M0 3.6 V3.7" stroke={INK} strokeWidth="2" strokeLinecap="round" />}
+                </g>
+              ) : null}
+              <text x={n.x} y={n.y + 52} textAnchor="middle" fontFamily="Archivo, sans-serif" fontSize="11.5" fontWeight="500" fill="rgba(255,255,255,.9)">
+                {n.n}
+              </text>
+              <text x={n.x} y={n.y + 66} textAnchor="middle" fontFamily="JetBrains Mono, monospace" fontSize="8.5" letterSpacing="1" fill="rgba(255,255,255,.42)">
+                {n.ty}
+              </text>
+            </g>
+          )
+        })}
+        {dots.map((d, i) => (
+          <circle key={i} cx={d[0]} cy={d[1]} r="4.5" fill={LIME} />
+        ))}
+      </svg>
+      <div className={"gv-ov gv-insp" + (ch === 1 && t % 4.6 > 1.3 ? " show" : "")}>
+        <div className="gv-mono">Anfrage einordnen · Ausgabe</div>
+        <pre>{`{\n  "team": "Vertrieb",\n  "dringend": false,\n  "sicherheit": 0.94\n}`}</pre>
+      </div>
+      <div className={"gv-ov gv-sfix" + (fix ? " show" : "")}>
+        <div className="gv-mono">KI-Builder</div>
+        <p>„Ticket anlegen“ ist fehlgeschlagen: Der Zugang zu Zendesk ist abgelaufen. Vorschlag: Zugang erneuern und den Schritt neu starten.</p>
+        <span className={"gv-fixbtn" + (fix === 2 ? " done" : "")}>{fix === 2 ? "✓ Repariert" : "Reparatur übernehmen"}</span>
+      </div>
+      <div className={"gv-ov gv-hist" + (ch === 3 && t > 0.9 ? " show" : "")}>
+        <div className="gv-mono">Verlauf</div>
+        {runs.map((r, i) => (
+          <div key={i} className="row" style={{ opacity: ch === 3 && t > 1.1 + i * 0.35 ? 1 : 0 }}>
+            <span>{r[0]}</span>
+            <span className="gv-tag ok">✓ erledigt</span>
+            <span className="gv-mono">{r[1]}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function Story() {
+  const reduce = useReducedMotion()
+  const wrap = React.useRef(null)
+  const pin = React.useRef(null)
+  const [ch, setCh] = React.useState(0)
+  const [t, setT] = React.useState(0)
+  const [inView, setInView] = React.useState(false)
+  const [mobile, setMobile] = React.useState(false)
+
+  // Pinnen per transform (funktioniert auch, wenn ein Eltern-Element overflow:hidden hat)
+  React.useEffect(() => {
+    const el = wrap.current
+    if (!el) return
+    let raf = 0
+    const upd = () => {
+      raf = 0
+      const vh = window.innerHeight
+      const small = window.innerWidth < 900
+      setMobile(small)
+      const r = el.getBoundingClientRect()
+      setInView(r.top < vh && r.bottom > 0)
+      if (small) {
+        if (pin.current) pin.current.style.transform = "none"
+        return
+      }
+      const travel = el.offsetHeight - vh
+      const y = Math.min(Math.max(-r.top, 0), Math.max(travel, 0))
+      if (pin.current) pin.current.style.transform = `translate3d(0, ${y}px, 0)`
+      const prog = travel > 0 ? y / travel : 0
+      setCh(Math.min(3, Math.floor(prog * 4)))
+    }
+    const on = () => {
+      if (!raf) raf = requestAnimationFrame(upd)
+    }
+    upd()
+    window.addEventListener("scroll", on, { passive: true })
+    window.addEventListener("resize", on)
+    return () => {
+      window.removeEventListener("scroll", on)
+      window.removeEventListener("resize", on)
+      cancelAnimationFrame(raf)
+    }
+  }, [])
+
+  // Uhr je Kapitel
+  React.useEffect(() => {
+    if (reduce) {
+      setT(99)
+      return
+    }
+    if (!inView) return
+    setT(0)
+    const s = performance.now()
+    const id = setInterval(() => setT((performance.now() - s) / 1000), 50)
+    return () => clearInterval(id)
+  }, [ch, inView, reduce])
+
+  // Auf schmalen Bildschirmen wechseln die Kapitel von selbst
+  React.useEffect(() => {
+    if (!mobile || !inView || reduce) return
+    const id = setInterval(() => setCh((c) => (c + 1) % 4), 7000)
+    return () => clearInterval(id)
+  }, [mobile, inView, reduce])
+
+  return (
+    <section className="gv-frame gv-light gv-story" ref={wrap}>
+      <div className="gv-ground">
+        <i style={{ left: "-10%", top: "-10%", width: "55%", height: "40%", background: "#FFFFFF", opacity: 0.9 }} />
+        <i style={{ right: "-15%", top: "30%", width: "50%", height: "40%", background: "#B9C1C8", opacity: 0.45 }} />
+      </div>
+      <div className="gv-pin" ref={pin}>
+        <div className="gv-in gv-story-in">
+          <div className="gv-story-l">
+            <div className="gv-mono gv-label">Die Arbeitsfläche</div>
+            <h2 className="gv-h2 gv-h2s">
+              Vom Satz
+              <br />
+              <span className="g">zum laufenden Workflow.</span>
+            </h2>
+            <div className="gv-chaps">
+              {CHAPTERS.map((c, i) => (
+                <button key={i} className={"gv-chap" + (i === ch ? " on" : "")} onClick={() => setCh(i)} type="button">
+                  <span className="gv-mono">{c.k}</span>
+                  <span className="tt">{c.t}</span>
+                  <span className="pp">{c.p}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+          <Stage ch={ch} t={t} />
+        </div>
+      </div>
+    </section>
+  )
+}
+
 /* ---------- Stil ---------- */
 const CSS = `
 .gv{--lime:#A8EB4F;--ink:#080808;background:#0B0D0F;padding:14px;display:flex;flex-direction:column;gap:14px;font-family:Archivo,system-ui,sans-serif;color:rgba(255,255,255,.94);-webkit-font-smoothing:antialiased;width:100%;box-sizing:border-box}
 .gv *{box-sizing:border-box}
 .gv a{text-decoration:none;color:inherit}
-.gv-frame{position:relative;border-radius:36px;overflow:hidden;isolation:isolate}
+.gv-frame{position:relative;border-radius:36px;overflow:hidden;overflow:clip;isolation:isolate}
 .gv-dark{background:#0B0D0F;border:1px solid rgba(255,255,255,.11);box-shadow:inset 0 1px 0 rgba(255,255,255,.10)}
 .gv-light{background:#E4E6E8;color:#080808;border:1px solid rgba(255,255,255,.85);box-shadow:inset 0 1px 0 #fff}
 .gv-ground{position:absolute;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
@@ -750,26 +1053,26 @@ const CSS = `
 .gv-in{position:relative;max-width:1240px;margin:0 auto;padding:0 64px}
 .gv-mono{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:11px;letter-spacing:.1em;text-transform:uppercase}
 .gv-nav{position:relative;height:92px;display:flex;align-items:center;justify-content:space-between;padding:0 30px;z-index:5}
-.gv-links{display:flex;gap:30px;font-size:14px;color:rgba(255,255,255,.66)}
+.gv-links{display:flex;gap:30px;font-family:'JetBrains Mono',ui-monospace,monospace;text-transform:uppercase;letter-spacing:.07em;font-size:12px;color:rgba(255,255,255,.66)}
 .gv-notch{position:absolute;left:50%;top:-1px;transform:translateX(-50%);width:300px;height:92px;background:rgba(255,255,255,.085);border:1px solid rgba(255,255,255,.11);border-top:0;border-radius:0 0 36px 36px;display:grid;place-items:center;box-shadow:inset 0 -1px 0 rgba(255,255,255,.06)}
-.gv-btn{height:40px;padding:0 18px;border-radius:999px;border:1px solid rgba(255,255,255,.11);background:rgba(255,255,255,.055);display:inline-flex;align-items:center;font-size:14px;font-weight:500;color:#fff}
-.gv-cta{display:inline-flex;align-items:center;gap:14px;height:52px;padding:0 6px 0 22px;border-radius:999px;background:var(--lime);color:var(--ink)!important;font-weight:600;font-size:15px;transition:transform .16s cubic-bezier(.2,.7,.2,1)}
+.gv-btn{height:40px;padding:0 18px;border-radius:999px;border:1px solid rgba(255,255,255,.11);background:rgba(255,255,255,.055);display:inline-flex;align-items:center;font-family:'JetBrains Mono',ui-monospace,monospace;text-transform:uppercase;letter-spacing:.07em;font-size:12px;font-weight:500;color:#fff}
+.gv-cta{display:inline-flex;align-items:center;gap:14px;height:52px;padding:0 6px 0 22px;border-radius:999px;background:var(--lime);color:var(--ink)!important;font-family:'JetBrains Mono',ui-monospace,monospace;text-transform:uppercase;letter-spacing:.07em;font-weight:500;font-size:13px;transition:transform .16s cubic-bezier(.2,.7,.2,1)}
 .gv-cta:hover{transform:translateY(-1px)}
 .gv-cta b{width:40px;height:40px;border-radius:50%;background:var(--ink);display:grid;place-items:center}
-.gv-ghost{height:52px;padding:0 22px;border-radius:999px;border:1px solid rgba(255,255,255,.11);background:rgba(255,255,255,.055);color:#fff;font-weight:500;font-size:15px;display:inline-flex;align-items:center}
+.gv-ghost{height:52px;padding:0 22px;border-radius:999px;border:1px solid rgba(255,255,255,.11);background:rgba(255,255,255,.055);color:#fff;font-family:'JetBrains Mono',ui-monospace,monospace;text-transform:uppercase;letter-spacing:.07em;font-weight:500;font-size:13px;display:inline-flex;align-items:center}
 .gv-hero{min-height:880px;display:flex;flex-direction:column}
 .gv-hero .gv-in{flex:1;display:flex;flex-direction:column;width:100%}
 .gv-body{position:relative;flex:1}
-.gv-text{position:relative;z-index:2;padding-top:70px;max-width:560px}
+.gv-text{position:relative;z-index:2;padding-top:70px;max-width:620px}
 .gv-chips{display:flex;gap:8px;flex-wrap:wrap}
 .gv-chip{height:28px;padding:0 12px;border-radius:999px;border:1px solid rgba(255,255,255,.11);background:rgba(255,255,255,.055);display:inline-flex;align-items:center;gap:8px;color:rgba(255,255,255,.62)}
 .gv-chip i{width:7px;height:7px;border-radius:2px;background:var(--lime);display:inline-block}
-.gv-h1{font-size:64px;line-height:1.0;letter-spacing:-.04em;font-weight:500;margin:30px 0 0}
+.gv-h1{font-size:72px;line-height:.96;letter-spacing:-.05em;font-weight:500;margin:30px 0 0}
 .gv-h1 .g{color:rgba(255,255,255,.48)}
 .gv-lead{font-size:17px;line-height:1.55;color:rgba(255,255,255,.64);max-width:470px;margin:26px 0 0}
 .gv-acts{display:flex;gap:10px;margin-top:34px;flex-wrap:wrap}
-.gv-scene{position:absolute;right:-70px;top:-10px;width:820px;height:640px;z-index:1}
-.gv-float{position:absolute;left:71%;top:27%;width:250px;padding:14px 16px;border-radius:18px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 30px 60px rgba(0,0,0,.35);backdrop-filter:blur(22px) saturate(150%);-webkit-backdrop-filter:blur(22px) saturate(150%)}
+.gv-scene{position:absolute;right:-130px;top:-10px;width:820px;height:640px;z-index:1}
+.gv-float{position:absolute;left:58%;top:24%;width:250px;padding:14px 16px;border-radius:18px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 30px 60px rgba(0,0,0,.35);backdrop-filter:blur(22px) saturate(150%);-webkit-backdrop-filter:blur(22px) saturate(150%)}
 .gv-float p{margin:8px 0 0;font-size:13.5px;line-height:1.4;color:rgba(255,255,255,.9)}
 .gv-float .gv-mono{color:rgba(255,255,255,.5)}
 .gv-ok{display:inline-flex;align-items:center;gap:6px;margin-top:10px;height:22px;padding:0 9px;border-radius:999px;background:var(--lime);color:var(--ink);font-family:'JetBrains Mono',monospace;font-size:10.5px}
@@ -778,7 +1081,7 @@ const CSS = `
 .gv-apps{display:flex;gap:40px;flex-wrap:wrap;margin-top:14px;font-weight:600;font-size:20px;letter-spacing:-.02em;color:rgba(255,255,255,.6)}
 .gv-sec{padding:120px 0 72px}
 .gv-label{color:#5F5F5F}
-.gv-h2{font-size:64px;line-height:1.0;letter-spacing:-.04em;font-weight:500;margin:22px 0 0;color:#080808}
+.gv-h2{font-size:64px;line-height:.98;letter-spacing:-.048em;font-weight:500;margin:22px 0 0;color:#080808}
 .gv-h2 .g{color:#6E747A}
 .gv-sub{font-size:17px;line-height:1.55;color:#5F5F5F;max-width:540px;margin:24px 0 0}
 .gv-cols{display:grid;grid-template-columns:repeat(4,1fr);margin-top:76px;border-top:1px solid rgba(8,8,8,.08)}
@@ -788,7 +1091,7 @@ const CSS = `
 .gv-col svg{width:100%;height:auto;display:block;margin:14px 0 22px;overflow:visible}
 .gv-col h3{font-size:17px;font-weight:600;margin:0 0 8px;letter-spacing:-.01em}
 .gv-col p{font-size:14px;line-height:1.55;color:#5F5F5F;margin:0}
-.gv-more{display:inline-flex;align-items:center;gap:10px;margin-top:44px;font-weight:500;font-size:15px;color:#080808}
+.gv-more{display:inline-flex;align-items:center;gap:10px;margin-top:44px;font-family:'JetBrains Mono',ui-monospace,monospace;text-transform:uppercase;letter-spacing:.07em;font-weight:500;font-size:12px;color:#080808}
 .gv-board{position:relative;margin-top:70px;height:450px}
 .gv-card{position:absolute;border-radius:26px;background:rgba(255,255,255,.5);border:1px solid rgba(255,255,255,.85);box-shadow:inset 0 1px 0 #fff,0 30px 60px rgba(40,50,60,.12);backdrop-filter:blur(22px) saturate(160%);-webkit-backdrop-filter:blur(22px) saturate(160%);padding:20px 22px}
 .gv-ca{left:0;top:110px;width:380px}
@@ -815,6 +1118,48 @@ const CSS = `
 .gv-end h2{font-size:40px;letter-spacing:-.03em;font-weight:500;margin:0;line-height:1.05}
 .gv-end p{margin:12px 0 0;color:rgba(255,255,255,.62);font-size:15px}
 .gv-foot{display:flex;justify-content:space-between;align-items:center;padding:8px 30px 10px;color:rgba(255,255,255,.4)}
+.gv-trust-band{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.gv-tcard{display:flex;align-items:center;gap:14px;padding:22px 24px;border-radius:26px;background:rgba(255,255,255,.055);border:1px solid rgba(255,255,255,.11);box-shadow:inset 0 1px 0 rgba(255,255,255,.1)}
+.gv-tcard svg{flex:none}
+.gv-tcard b{display:block;font-size:17px;font-weight:600;letter-spacing:-.01em}
+.gv-tcard span{display:block;margin-top:3px;font-family:'JetBrains Mono',monospace;font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:rgba(255,255,255,.5)}
+.gv-story{height:340vh;overflow:hidden;overflow:clip}
+.gv-pin{position:absolute;left:0;right:0;top:0;height:100vh;display:flex;align-items:center;will-change:transform}
+.gv-story-in{display:grid;grid-template-columns:390px 1fr;gap:56px;align-items:center;width:100%}
+.gv-h2s{font-size:52px;margin-bottom:34px}
+.gv-chaps{display:flex;flex-direction:column;border-top:1px solid rgba(8,8,8,.08)}
+.gv-chap{all:unset;cursor:pointer;display:grid;grid-template-columns:34px 1fr;padding:16px 0;border-bottom:1px solid rgba(8,8,8,.08);color:#080808}
+.gv-chap .gv-mono{color:#8C8C8C;padding-top:4px}
+.gv-chap .tt{font-size:19px;font-weight:600;letter-spacing:-.015em;opacity:.38;transition:opacity .24s}
+.gv-chap .pp{grid-column:2;font-size:14px;line-height:1.55;color:#5F5F5F;max-height:0;opacity:0;overflow:hidden;transition:max-height .4s cubic-bezier(.2,.7,.2,1),opacity .24s,margin .4s}
+.gv-chap.on .tt{opacity:1}
+.gv-chap.on .pp{max-height:120px;opacity:1;margin-top:8px}
+.gv-stage{position:relative;aspect-ratio:640/470;border-radius:26px;background:#0E1114;background-image:radial-gradient(rgba(255,255,255,.09) 1px,transparent 1.2px);background-size:18px 18px;border:1px solid rgba(255,255,255,.1);box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 40px 80px rgba(20,26,32,.28);overflow:hidden;color:#fff}
+.gv-stage-top{position:absolute;left:18px;right:18px;top:16px;display:flex;justify-content:space-between;align-items:center;color:rgba(255,255,255,.6)}
+.gv-toggle{display:inline-flex;align-items:center;gap:8px}
+.gv-toggle i{width:30px;height:17px;border-radius:999px;background:rgba(255,255,255,.14);position:relative;transition:background .24s}
+.gv-toggle i:after{content:"";position:absolute;left:2px;top:2px;width:13px;height:13px;border-radius:50%;background:#fff;transition:transform .24s cubic-bezier(.2,.7,.2,1)}
+.gv-toggle.on i{background:var(--lime)}
+.gv-toggle.on i:after{transform:translateX(13px);background:var(--ink)}
+.gv-prompt{position:absolute;left:50%;top:52px;transform:translate(-50%,-6px);width:min(82%,520px);display:flex;gap:10px;align-items:flex-start;padding:12px 16px;border-radius:18px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);font-size:13.5px;line-height:1.45;color:rgba(255,255,255,.92);opacity:0;transition:opacity .4s,transform .4s cubic-bezier(.2,.7,.2,1)}
+.gv-prompt.show{opacity:1;transform:translate(-50%,0)}
+.gv-prompt .sp{color:var(--lime)}
+.gv-caret{display:inline-block;width:1.5px;height:1em;background:#fff;margin-left:2px;vertical-align:-2px;animation:gvblink 1s steps(1) infinite}
+@keyframes gvblink{50%{opacity:0}}
+.gv-stage-svg{position:absolute;left:0;top:50px;width:100%;height:calc(100% - 50px)}
+.gv-ov{position:absolute;padding:14px 16px;border-radius:18px;background:rgba(21,26,30,.92);border:1px solid rgba(255,255,255,.12);box-shadow:0 24px 48px rgba(0,0,0,.4);opacity:0;transform:translateY(10px);transition:opacity .4s,transform .4s cubic-bezier(.2,.7,.2,1);pointer-events:none}
+.gv-ov.show{opacity:1;transform:none}
+.gv-ov .gv-mono{color:rgba(255,255,255,.5)}
+.gv-insp{left:18px;bottom:18px;width:230px}
+.gv-insp pre{margin:8px 0 0;font-family:'JetBrains Mono',monospace;font-size:11.5px;line-height:1.6;color:rgba(255,255,255,.88)}
+.gv-sfix{left:18px;bottom:18px;width:300px}
+.gv-sfix p{margin:8px 0 12px;font-size:13px;line-height:1.5;color:rgba(255,255,255,.9)}
+.gv-fixbtn{display:inline-flex;height:30px;align-items:center;padding:0 14px;border-radius:999px;background:var(--lime);color:var(--ink);font-family:'JetBrains Mono',monospace;font-size:11px;text-transform:uppercase;letter-spacing:.06em}
+.gv-fixbtn.done{background:transparent;color:var(--lime);border:1px solid var(--lime)}
+.gv-hist{left:18px;bottom:18px;width:310px}
+.gv-hist .row{display:grid;grid-template-columns:1fr auto 60px;gap:12px;align-items:center;padding:8px 0;border-top:1px solid rgba(255,255,255,.08);font-size:13px;transition:opacity .3s}
+.gv-hist .row:first-of-type{border-top:0}
+.gv-hist .row .gv-mono{text-align:right}
 .gv-model-hero{position:absolute!important;inset:-4% -6% 0 -10%}
 .gv-model-sm{width:100%;height:210px;margin:14px 0 22px}
 .gv-drop{animation:gvflow 1.6s linear infinite}
@@ -826,6 +1171,10 @@ const CSS = `
 .gv-cols{grid-template-columns:1fr 1fr}
 .gv-col:nth-child(3){border-left:0;padding-left:0}
 .gv-board{height:auto;display:grid;gap:14px}
+.gv-trust-band{grid-template-columns:1fr 1fr}
+.gv-story{height:auto}
+.gv-pin{position:relative;height:auto;padding:90px 0}
+.gv-story-in{grid-template-columns:1fr;gap:34px}
 .gv-card{position:relative;left:auto;right:auto;top:auto;width:auto}
 }
 @media (max-width:720px){
@@ -928,6 +1277,12 @@ export default function GenesisVision(props) {
           </Up>
         </div>
       </section>
+
+      {/* VERTRAUEN */}
+      <Trust />
+
+      {/* ARBEITSFLÄCHE – Scroll-Kapitel */}
+      <Story />
 
       {/* SO ARBEITET GENESIS – Milchglas */}
       <section className="gv-frame gv-light gv-sec">

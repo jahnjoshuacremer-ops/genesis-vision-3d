@@ -738,7 +738,6 @@ function Mark({ size = 40, color = "#fff" }) {
 
 /* ---------- Stil ---------- */
 const CSS = `
-@import url('https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap');
 .gv{--lime:#A8EB4F;--ink:#080808;background:#0B0D0F;padding:14px;display:flex;flex-direction:column;gap:14px;font-family:Archivo,system-ui,sans-serif;color:rgba(255,255,255,.94);-webkit-font-smoothing:antialiased;width:100%;box-sizing:border-box}
 .gv *{box-sizing:border-box}
 .gv a{text-decoration:none;color:inherit}
@@ -854,6 +853,7 @@ export default function GenesisVision(props) {
   ]
   return (
     <div className="gv" style={props.style}>
+      <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" />
       <style>{CSS}</style>
 
       {/* HERO – Dunkelglas */}
